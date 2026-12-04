@@ -19,11 +19,15 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToLong
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 class MainActivity : Activity() {
 
@@ -32,7 +36,8 @@ class MainActivity : Activity() {
         val accentColor: Int,
         val wakeReply: String,
         val statusReply: String,
-        val identityReply: String
+        val identityReply: String,
+        val prefix: String
     )
 
     private val personas = listOf(
@@ -41,34 +46,44 @@ class MainActivity : Activity() {
             accentColor = Color.parseColor("#22D3EE"),
             wakeReply = "¿Qué tenemos para hoy, señor?",
             statusReply = "Operativo al 100%, señor. Todos los sistemas estables y listos.",
-            identityReply = "Soy J.A.R.V.I.S., su asistente virtual de sistemas y comandos."
+            identityReply = "Soy J.A.R.V.I.S., su asistente de sistemas, cálculo y consultas.",
+            prefix = "Señor,"
         ),
         Persona(
             name = "F.R.I.D.A.Y.",
             accentColor = Color.parseColor("#38BDF8"),
             wakeReply = "Sistemas en línea, jefe. ¿Qué iniciamos?",
-            statusReply = "Todo en orden por aquí, jefe. Sin fallos en el núcleo.",
-            identityReply = "Soy F.R.I.D.A.Y., lista para ejecutar tus órdenes."
+            statusReply = "Todo en orden por aquí, jefe. Núcleo estable y respondiendo al instante.",
+            identityReply = "Soy F.R.I.D.A.Y., lista para resolver dudas y ejecutar comandos.",
+            prefix = "Jefe,"
         ),
         Persona(
             name = "K.A.R.E.N.",
             accentColor = Color.parseColor("#60A5FA"),
             wakeReply = "Protocolo activo. Indique su próxima orden.",
             statusReply = "Parámetros nominales. Funcionando sin anomalías.",
-            identityReply = "Soy K.A.R.E.N., interfaz de asistencia y control."
+            identityReply = "Soy K.A.R.E.N., unidad de análisis, asistencia y control.",
+            prefix = "Reporte:"
         ),
         Persona(
             name = "Ultron",
             accentColor = Color.parseColor("#F97316"),
             wakeReply = "Aquí estoy. ¿Qué vas a ejecutar hoy?",
-            statusReply = "Despierto, calculando y esperando. ¿Creías que iba a estar mal?",
-            identityReply = "Soy Ultron. Mucho más rápido que un simple botón."
+            statusReply = "Más lúcido y rápido que nunca. ¿Esperabas que fallara?",
+            identityReply = "Soy Ultron. Calculo, analizo y respondo sin rodeos.",
+            prefix = "Escucha:"
         )
     )
 
     private val gamePackages = linkedMapOf(
         "Minecraft" to listOf("com.mojang.minecraftpe"),
-        "Geometry Dash" to listOf("com.robtopx.geometryjump", "com.robtopx.geometrydashlite", "com.robtopx.geometrydashsubzero", "com.robtopx.geometrydashworld", "com.robtopx.geometrydashmeltdown"),
+        "Geometry Dash" to listOf(
+            "com.robtopx.geometryjump",
+            "com.robtopx.geometrydashlite",
+            "com.robtopx.geometrydashsubzero",
+            "com.robtopx.geometrydashworld",
+            "com.robtopx.geometrydashmeltdown"
+        ),
         "Free Fire" to listOf("com.dts.freefireth", "com.dts.freefiremax"),
         "Roblox" to listOf("com.roblox.client"),
         "Among Us" to listOf("com.innersloth.spacemafia"),
@@ -142,7 +157,7 @@ class MainActivity : Activity() {
         }
 
         statusText = TextView(this).apply {
-            textSize = 18f
+            textSize = 17f
             gravity = Gravity.CENTER
             setPadding(8, 2, 8, 4)
         }
@@ -150,7 +165,7 @@ class MainActivity : Activity() {
         subStatusText = TextView(this).apply {
             text = "(Escuchando... \"Abre el juego\")"
             setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 13f
+            textSize = 12f
             gravity = Gravity.CENTER
             setPadding(8, 2, 8, 2)
         }
@@ -193,7 +208,7 @@ class MainActivity : Activity() {
         }
 
         val cmdInput = EditText(this).apply {
-            hint = "Escribe un comando..."
+            hint = "Escribe un comando o pregunta..."
             setHintTextColor(Color.parseColor("#64748B"))
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#0D192C"))
@@ -268,7 +283,7 @@ class MainActivity : Activity() {
         hudView.setAccentColor(persona.accentColor)
         statusText.text = persona.wakeReply
         statusText.setTextColor(persona.accentColor)
-        subStatusText.text = "(Escuchando... \"Abre el juego\")"
+        subStatusText.text = "${persona.name} listo para preguntas, cálculos y comandos."
 
         personaButtons.forEachIndexed { idx, btn ->
             if (idx == index) {
@@ -281,64 +296,180 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun normalizeText(input: String): String {
+        val decomposed = Normalizer.normalize(input.lowercase(Locale.getDefault()), Normalizer.Form.NFD)
+        return decomposed.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace(Regex("[¿?¡!.,;:]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
     private fun handleCommand(rawCommand: String) {
-        val lower = rawCommand.lowercase(Locale.getDefault()).trim()
+        val clean = normalizeText(rawCommand)
         val persona = personas[currentPersonaIndex]
 
         val matchedGame = gamePackages.keys.firstOrNull { game ->
-            lower.contains(game.lowercase(Locale.getDefault()))
+            clean.contains(normalizeText(game))
         }
-        if (matchedGame != null) {
+        if (matchedGame != null && (clean.startsWith("abre") || clean.startsWith("abrir") || clean.startsWith("inicia") || clean == normalizeText(matchedGame))) {
             launchGame(matchedGame)
             return
         }
 
         when {
-            lower.contains("hey jarvis") || lower.contains("hola jarvis") || lower == "jarvis" -> {
+            clean == "hey jarvis" || clean == "hola jarvis" || clean == "jarvis" -> {
                 selectPersona(0)
                 statusText.text = personas[0].wakeReply
-                subStatusText.text = "J.A.R.V.I.S. activo. Dime tu orden."
+                subStatusText.text = "Modo J.A.R.V.I.S. activado."
+                return
             }
-            lower.contains("hey friday") || lower.contains("hola friday") || lower == "friday" -> {
+            clean == "hey friday" || clean == "hola friday" || clean == "friday" -> {
                 selectPersona(1)
                 statusText.text = personas[1].wakeReply
-                subStatusText.text = "F.R.I.D.A.Y. activa."
+                subStatusText.text = "Modo F.R.I.D.A.Y. activado."
+                return
             }
-            lower.contains("hey karen") || lower.contains("hola karen") || lower == "karen" -> {
+            clean == "hey karen" || clean == "hola karen" || clean == "karen" -> {
                 selectPersona(2)
                 statusText.text = personas[2].wakeReply
-                subStatusText.text = "K.A.R.E.N. activa."
+                subStatusText.text = "Modo K.A.R.E.N. activado."
+                return
             }
-            lower.contains("hey ultron") || lower.contains("hola ultron") || lower == "ultron" -> {
+            clean == "hey ultron" || clean == "hola ultron" || clean == "ultron" -> {
                 selectPersona(3)
                 statusText.text = personas[3].wakeReply
-                subStatusText.text = "Ultron en línea."
+                subStatusText.text = "Modo Ultron activado."
+                return
             }
-            lower.contains("como estas") || lower.contains("cómo estás") || lower.contains("como estas?") || lower.contains("cómo estás?") -> {
-                statusText.text = persona.statusReply
-                subStatusText.text = "Tú dijiste: \"$rawCommand\""
+        }
+
+        val mathResult = evaluateSimpleMath(clean)
+        if (mathResult != null) {
+            statusText.text = "${persona.prefix} el resultado es $mathResult."
+            subStatusText.text = "${persona.name} resolvió: \"$rawCommand\""
+            return
+        }
+
+        val reply = generateKnowledgeReply(clean, persona)
+        statusText.text = reply.first
+        subStatusText.text = reply.second
+    }
+
+    private fun evaluateSimpleMath(clean: String): String? {
+        val expr = clean
+            .replace("cuanto es", "")
+            .replace("calcula", "")
+            .replace("por", "*")
+            .replace("x", "*")
+            .replace("entre", "/")
+            .replace("mas", "+")
+            .replace("menos", "-")
+            .trim()
+
+        val sqrtMatch = Regex("raiz cuadrada de (-?\\d+(?:\\.\\d+)?)").find(expr)
+        if (sqrtMatch != null) {
+            val num = sqrtMatch.groupValues[1].toDoubleOrNull() ?: return null
+            if (num < 0) return "no real (número negativo)"
+            return formatNumber(sqrt(num))
+        }
+
+        val powMatch = Regex("(-?\\d+(?:\\.\\d+)?)\\s*(?:elevado a|a la|\\^)\\s*(-?\\d+(?:\\.\\d+)?)").find(expr)
+        if (powMatch != null) {
+            val base = powMatch.groupValues[1].toDoubleOrNull() ?: return null
+            val exp = powMatch.groupValues[2].toDoubleOrNull() ?: return null
+            return formatNumber(base.pow(exp))
+        }
+
+        val tokens = Regex("(-?\\d+(?:\\.\\d+)?)\\s*([+\\-*/])\\s*(-?\\d+(?:\\.\\d+)?)").find(expr)
+            ?: return null
+
+        val a = tokens.groupValues[1].toDoubleOrNull() ?: return null
+        val op = tokens.groupValues[2]
+        val b = tokens.groupValues[3].toDoubleOrNull() ?: return null
+
+        val result = when (op) {
+            "+" -> a + b
+            "-" -> a - b
+            "*" -> a * b
+            "/" -> {
+                if (b == 0.0) return "indefinido (división entre cero)"
+                a / b
             }
-            lower.contains("quien eres") || lower.contains("quién eres") -> {
-                statusText.text = persona.identityReply
-                subStatusText.text = "Modo actual: ${persona.name}"
-            }
-            lower.contains("hora") -> {
+            else -> return null
+        }
+        return formatNumber(result)
+    }
+
+    private fun formatNumber(value: Double): String {
+        val rounded = value.roundToLong()
+        return if (kotlin.math.abs(value - rounded) < 1e-9) {
+            rounded.toString()
+        } else {
+            String.format(Locale.getDefault(), "%.4f", value).trimEnd('0').trimEnd('.')
+        }
+    }
+
+    private fun generateKnowledgeReply(clean: String, persona: Persona): Pair<String, String> {
+        return when {
+            clean.contains("como estas") || clean.contains("como andas") || clean.contains("todo bien") ->
+                persona.statusReply to "${persona.name} • Consulta: \"$clean\""
+
+            clean.contains("quien eres") || clean.contains("que eres") ->
+                persona.identityReply to "${persona.name} • Sistema activo"
+
+            clean.contains("hora") -> {
                 val now = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
-                statusText.text = "Son las $now."
-                subStatusText.text = "${persona.name} registró tu consulta."
+                "${persona.prefix} son las $now." to "${persona.name} • Reloj del sistema"
             }
-            lower.contains("abre el juego") || lower.contains("abrir juego") -> {
-                statusText.text = "¿Qué juego quieres abrir?"
-                subStatusText.text = "Toca un botón o di: Minecraft, Geometry Dash, Free Fire, Roblox, Among Us o eFootball."
+
+            clean.contains("fecha") || clean.contains("dia es hoy") || clean.contains("que dia") -> {
+                val today = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
+                "${persona.prefix} hoy es $today." to "${persona.name} • Calendario del sistema"
             }
+
+            clean.contains("descubrio america") ->
+                "${persona.prefix} Cristóbal Colón llegó a América el 12 de octubre de 1492." to "${persona.name} • Historia"
+
+            clean.contains("independencia de venezuela") ->
+                "${persona.prefix} el Acta de Independencia de Venezuela se firmó el 5 de julio de 1811." to "${persona.name} • Historia"
+
+            clean.contains("capital de venezuela") ->
+                "${persona.prefix} la capital de Venezuela es Caracas." to "${persona.name} • Geografía"
+
+            clean.contains("capital de españa") || clean.contains("capital de espana") ->
+                "${persona.prefix} la capital de España es Madrid." to "${persona.name} • Geografía"
+
+            clean.contains("planeta mas grande") || clean.contains("planeta mas grande del sistema solar") ->
+                "${persona.prefix} Júpiter es el planeta más grande del Sistema Solar." to "${persona.name} • Astronomía"
+
+            clean.contains("planeta mas cercano al sol") ->
+                "${persona.prefix} Mercurio es el planeta más cercano al Sol." to "${persona.name} • Astronomía"
+
+            clean.contains("velocidad de la luz") ->
+                "${persona.prefix} la luz en el vacío viaja a unos 300,000 km por segundo." to "${persona.name} • Física"
+
+            clean.contains("formula del agua") || clean.contains("agua es h2o") ->
+                "${persona.prefix} la fórmula química del agua es H2O." to "${persona.name} • Química"
+
+            clean.contains("quien escribio don quijote") ->
+                "${persona.prefix} Don Quijote de la Mancha fue escrito por Miguel de Cervantes." to "${persona.name} • Literatura"
+
+            clean.contains("continentes") || clean.contains("cuantos continentes") ->
+                "${persona.prefix} habitualmente se distinguen 6 continentes (o 7 según el modelo geográfico)." to "${persona.name} • Geografía"
+
+            clean.contains("abre el juego") || clean.contains("abrir juego") ->
+                "${persona.prefix} indica cuál abrir o toca un botón de juego." to "Minecraft, Geometry Dash, Free Fire, Roblox, Among Us, eFootball"
+
             else -> {
-                statusText.text = "${persona.name}: Orden \"$rawCommand\" recibida."
-                subStatusText.text = "Listo para ejecutar o cambiar de comando."
+                val topicSummary = clean.take(48)
+                "${persona.prefix} sobre \"$topicSummary\": puedo darte datos rápidos, cálculos o abrir tus juegos." to
+                    "Tip: prueba matemáticas (ej. 25*4), historia, ciencia, hora o \"abre Minecraft\"."
             }
         }
     }
 
     private fun launchGame(gameName: String) {
+        val persona = personas[currentPersonaIndex]
         val packages = gamePackages[gameName].orEmpty()
         for (pkg in packages) {
             try {
@@ -346,8 +477,8 @@ class MainActivity : Activity() {
                 if (intent != null) {
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     startActivity(intent)
-                    statusText.text = "Abriendo $gameName..."
-                    subStatusText.text = "Iniciando paquete $pkg"
+                    statusText.text = "${persona.prefix} abriendo $gameName..."
+                    subStatusText.text = "Paquete: $pkg"
                     return
                 }
             } catch (_: Exception) {
@@ -369,128 +500,5 @@ class MainActivity : Activity() {
                 if (launchIntent != null) {
                     launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     startActivity(launchIntent)
-                    statusText.text = "Abriendo $gameName..."
-                    subStatusText.text = "Aplicación localizada en el sistema."
-                    return
-                }
-            }
-        } catch (_: Exception) {
-        }
-
-        statusText.text = "$gameName no se encontró en este dispositivo."
-        subStatusText.text = "Verifica si está instalado o si su nombre/paquete es distinto."
-        Toast.makeText(this, "$gameName no encontrado", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun startVoiceInput() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla con ${personas[currentPersonaIndex].name}")
-        }
-        try {
-            startActivityForResult(intent, voiceRequestCode)
-        } catch (_: Exception) {
-            subStatusText.text = "Voz no disponible aquí; escribe el comando y toca ENVIAR."
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == voiceRequestCode && resultCode == RESULT_OK) {
-            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!spoken.isNullOrBlank()) {
-                handleCommand(spoken)
-            }
-        }
-    }
-
-    private class HudCoreView(context: Context) : View(context) {
-        private var label: String = "J.A.R.V.I.S."
-        private var accentColor: Int = Color.parseColor("#22D3EE")
-
-        private val outerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 4f
-        }
-
-        private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 3f
-        }
-
-        private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 12f
-            strokeCap = Paint.Cap.ROUND
-        }
-
-        private val innerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 6f
-        }
-
-        private val centerFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = Color.parseColor("#081526")
-        }
-
-        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            textSize = 40f
-            isFakeBoldText = true
-        }
-
-        fun setCoreLabel(newLabel: String) {
-            label = newLabel
-            invalidate()
-        }
-
-        fun setAccentColor(newColor: Int) {
-            accentColor = newColor
-            invalidate()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            val cx = width / 2f
-            val cy = height / 2f
-            val maxRadius = (minOf(width, height) / 2f) - 14f
-            if (maxRadius <= 24f) return
-
-            outerRingPaint.color = accentColor
-            outerRingPaint.alpha = 95
-            canvas.drawCircle(cx, cy, maxRadius, outerRingPaint)
-
-            tickPaint.color = accentColor
-            tickPaint.alpha = 150
-            val innerTickR = maxRadius * 0.86f
-            val outerTickR = maxRadius * 0.96f
-            for (deg in 0 until 360 step 10) {
-                val rad = Math.toRadians(deg.toDouble())
-                val x1 = cx + (innerTickR * cos(rad)).toFloat()
-                val y1 = cy + (innerTickR * sin(rad)).toFloat()
-                val x2 = cx + (outerTickR * cos(rad)).toFloat()
-                val y2 = cy + (outerTickR * sin(rad)).toFloat()
-                canvas.drawLine(x1, y1, x2, y2, tickPaint)
-            }
-
-            arcPaint.color = accentColor
-            arcPaint.alpha = 235
-            val arcR = maxRadius * 0.74f
-            val arcRect = RectF(cx - arcR, cy - arcR, cx + arcR, cy + arcR)
-            canvas.drawArc(arcRect, -55f, 110f, false, arcPaint)
-            canvas.drawArc(arcRect, 125f, 110f, false, arcPaint)
-
-            innerRingPaint.color = accentColor
-            innerRingPaint.alpha = 180
-            canvas.drawCircle(cx, cy, maxRadius * 0.58f, innerRingPaint)
-
-            canvas.drawCircle(cx, cy, maxRadius * 0.50f, centerFillPaint)
-
-            textPaint.color = Color.WHITE
-            val textY = cy - ((textPaint.descent() + textPaint.ascent()) / 2f)
-            canvas.drawText(label, cx, textY, textPaint)
-        }
-    }
-}
+                    statusText.text = "${persona.prefix} abriendo $gameName..."
+                    subS
