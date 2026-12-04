@@ -6,8 +6,10 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -17,26 +19,56 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
 class MainActivity : Activity() {
 
     private data class Persona(
         val name: String,
         val accentColor: Int,
-        val greeting: String
+        val wakeReply: String,
+        val statusReply: String,
+        val identityReply: String
     )
 
     private val personas = listOf(
-        Persona("J.A.R.V.I.S.", Color.parseColor("#22D3EE"), "¿Qué tenemos para hoy, señor?"),
-        Persona("F.R.I.D.A.Y.", Color.parseColor("#38BDF8"), "Sistemas en línea, jefe. ¿Qué iniciamos?"),
-        Persona("K.A.R.E.N.", Color.parseColor("#60A5FA"), "Protocolo activo. Indique su próxima orden."),
-        Persona("Ultron", Color.parseColor("#F97316"), "Aquí estoy. ¿Qué vas a ejecutar hoy?")
+        Persona(
+            name = "J.A.R.V.I.S.",
+            accentColor = Color.parseColor("#22D3EE"),
+            wakeReply = "¿Qué tenemos para hoy, señor?",
+            statusReply = "Operativo al 100%, señor. Todos los sistemas estables y listos.",
+            identityReply = "Soy J.A.R.V.I.S., su asistente virtual de sistemas y comandos."
+        ),
+        Persona(
+            name = "F.R.I.D.A.Y.",
+            accentColor = Color.parseColor("#38BDF8"),
+            wakeReply = "Sistemas en línea, jefe. ¿Qué iniciamos?",
+            statusReply = "Todo en orden por aquí, jefe. Sin fallos en el núcleo.",
+            identityReply = "Soy F.R.I.D.A.Y., lista para ejecutar tus órdenes."
+        ),
+        Persona(
+            name = "K.A.R.E.N.",
+            accentColor = Color.parseColor("#60A5FA"),
+            wakeReply = "Protocolo activo. Indique su próxima orden.",
+            statusReply = "Parámetros nominales. Funcionando sin anomalías.",
+            identityReply = "Soy K.A.R.E.N., interfaz de asistencia y control."
+        ),
+        Persona(
+            name = "Ultron",
+            accentColor = Color.parseColor("#F97316"),
+            wakeReply = "Aquí estoy. ¿Qué vas a ejecutar hoy?",
+            statusReply = "Despierto, calculando y esperando. ¿Creías que iba a estar mal?",
+            identityReply = "Soy Ultron. Mucho más rápido que un simple botón."
+        )
     )
 
     private val gamePackages = linkedMapOf(
         "Minecraft" to listOf("com.mojang.minecraftpe"),
-        "Geometry Dash" to listOf("com.robtopx.geometryjump", "com.robtopx.geometrydashlite"),
+        "Geometry Dash" to listOf("com.robtopx.geometryjump", "com.robtopx.geometrydashlite", "com.robtopx.geometrydashsubzero", "com.robtopx.geometrydashworld", "com.robtopx.geometrydashmeltdown"),
         "Free Fire" to listOf("com.dts.freefireth", "com.dts.freefiremax"),
         "Roblox" to listOf("com.roblox.client"),
         "Among Us" to listOf("com.innersloth.spacemafia"),
@@ -57,21 +89,21 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#050A12"))
-            setPadding(28, 36, 28, 28)
+            setPadding(24, 32, 24, 24)
         }
 
         val headerBar = TextView(this).apply {
             text = "J.A.R.V.I.S. v0.2 [BETA]"
             setTextColor(Color.parseColor("#E2E8F0"))
-            textSize = 18f
+            textSize = 17f
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#0D1829"))
-            setPadding(20, 22, 20, 22)
+            setBackgroundColor(Color.parseColor("#0B1626"))
+            setPadding(16, 18, 16, 18)
         }
 
         val personasRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 16, 0, 12)
+            setPadding(0, 14, 0, 10)
         }
 
         personaButtons = personas.mapIndexed { index, persona ->
@@ -79,9 +111,9 @@ class MainActivity : Activity() {
                 text = persona.name
                 textSize = 11f
                 setAllCaps(false)
-                setPadding(6, 10, 6, 10)
+                setPadding(4, 10, 4, 10)
                 val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                params.setMargins(4, 0, 4, 0)
+                params.setMargins(3, 0, 3, 0)
                 layoutParams = params
                 setOnClickListener { selectPersona(index) }
             }
@@ -96,10 +128,23 @@ class MainActivity : Activity() {
             )
         }
 
-        statusText = TextView(this).apply {
-            textSize = 19f
+        val dialogBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(12, 12, 12, 4)
+            setBackgroundColor(Color.parseColor("#081220"))
+            setPadding(14, 14, 14, 14)
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            params.setMargins(0, 6, 0, 10)
+            layoutParams = params
+        }
+
+        statusText = TextView(this).apply {
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setPadding(8, 2, 8, 4)
         }
 
         subStatusText = TextView(this).apply {
@@ -107,8 +152,11 @@ class MainActivity : Activity() {
             setTextColor(Color.parseColor("#94A3B8"))
             textSize = 13f
             gravity = Gravity.CENTER
-            setPadding(12, 0, 12, 14)
+            setPadding(8, 2, 8, 2)
         }
+
+        dialogBox.addView(statusText)
+        dialogBox.addView(subStatusText)
 
         val grid = GridLayout(this).apply {
             columnCount = 2
@@ -124,16 +172,16 @@ class MainActivity : Activity() {
                 textSize = 14f
                 setAllCaps(false)
                 setTextColor(Color.parseColor("#E2E8F0"))
-                setBackgroundColor(Color.parseColor("#0C192C"))
+                setBackgroundColor(Color.parseColor("#0B1729"))
                 val params = GridLayout.LayoutParams().apply {
                     width = 0
                     height = GridLayout.LayoutParams.WRAP_CONTENT
                     columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                    setMargins(8, 8, 8, 8)
+                    setMargins(6, 6, 6, 6)
                 }
                 layoutParams = params
-                setPadding(12, 22, 12, 22)
-                setOnClickListener { handleCommand(gameName) }
+                setPadding(10, 18, 10, 18)
+                setOnClickListener { handleCommand("abre $gameName") }
             }
             grid.addView(btn)
         }
@@ -141,28 +189,43 @@ class MainActivity : Activity() {
         val commandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(4, 16, 4, 0)
+            setPadding(2, 12, 2, 0)
         }
 
         val cmdInput = EditText(this).apply {
             hint = "Escribe un comando..."
             setHintTextColor(Color.parseColor("#64748B"))
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#0E1A2E"))
-            setPadding(20, 16, 20, 16)
+            setBackgroundColor(Color.parseColor("#0D192C"))
+            setPadding(16, 14, 16, 14)
             imeOptions = EditorInfo.IME_ACTION_SEND
-            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             maxLines = 1
             val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            params.setMargins(0, 0, 10, 0)
+            params.setMargins(0, 0, 8, 0)
+            layoutParams = params
+        }
+
+        val sendBtn = Button(this).apply {
+            text = "ENVIAR"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#0284C7"))
+            setPadding(16, 14, 16, 14)
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            params.setMargins(0, 0, 8, 0)
             layoutParams = params
         }
 
         val micBtn = Button(this).apply {
             text = "MIC"
+            textSize = 12f
             setTextColor(Color.parseColor("#050A12"))
             setBackgroundColor(Color.parseColor("#22D3EE"))
-            setPadding(20, 16, 20, 16)
+            setPadding(16, 14, 16, 14)
             setOnClickListener { startVoiceInput() }
         }
 
@@ -173,6 +236,7 @@ class MainActivity : Activity() {
             cmdInput.text.clear()
         }
 
+        sendBtn.setOnClickListener { submitInput() }
         cmdInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND) {
                 submitInput()
@@ -183,13 +247,13 @@ class MainActivity : Activity() {
         }
 
         commandRow.addView(cmdInput)
+        commandRow.addView(sendBtn)
         commandRow.addView(micBtn)
 
         root.addView(headerBar)
         root.addView(personasRow)
         root.addView(hudView)
-        root.addView(statusText)
-        root.addView(subStatusText)
+        root.addView(dialogBox)
         root.addView(grid)
         root.addView(commandRow)
 
@@ -202,48 +266,119 @@ class MainActivity : Activity() {
         val persona = personas[index]
         hudView.setCoreLabel(persona.name)
         hudView.setAccentColor(persona.accentColor)
-        statusText.text = persona.greeting
+        statusText.text = persona.wakeReply
         statusText.setTextColor(persona.accentColor)
+        subStatusText.text = "(Escuchando... \"Abre el juego\")"
 
         personaButtons.forEachIndexed { idx, btn ->
             if (idx == index) {
                 btn.setBackgroundColor(persona.accentColor)
                 btn.setTextColor(Color.parseColor("#050A12"))
             } else {
-                btn.setBackgroundColor(Color.parseColor("#0E1A2E"))
+                btn.setBackgroundColor(Color.parseColor("#0D192C"))
                 btn.setTextColor(Color.parseColor("#CBD5E1"))
             }
         }
     }
 
     private fun handleCommand(rawCommand: String) {
-        val lower = rawCommand.lowercase(Locale.getDefault())
+        val lower = rawCommand.lowercase(Locale.getDefault()).trim()
+        val persona = personas[currentPersonaIndex]
+
         val matchedGame = gamePackages.keys.firstOrNull { game ->
             lower.contains(game.lowercase(Locale.getDefault()))
         }
-
         if (matchedGame != null) {
             launchGame(matchedGame)
-        } else if (lower.contains("abre el juego") || lower.contains("abrir juego")) {
-            subStatusText.text = "Elige cuál abrir: Minecraft, Geometry Dash, Free Fire, Roblox, Among Us o eFootball."
-        } else {
-            val persona = personas[currentPersonaIndex]
-            subStatusText.text = "${persona.name}: Ejecutando \"$rawCommand\"..."
+            return
+        }
+
+        when {
+            lower.contains("hey jarvis") || lower.contains("hola jarvis") || lower == "jarvis" -> {
+                selectPersona(0)
+                statusText.text = personas[0].wakeReply
+                subStatusText.text = "J.A.R.V.I.S. activo. Dime tu orden."
+            }
+            lower.contains("hey friday") || lower.contains("hola friday") || lower == "friday" -> {
+                selectPersona(1)
+                statusText.text = personas[1].wakeReply
+                subStatusText.text = "F.R.I.D.A.Y. activa."
+            }
+            lower.contains("hey karen") || lower.contains("hola karen") || lower == "karen" -> {
+                selectPersona(2)
+                statusText.text = personas[2].wakeReply
+                subStatusText.text = "K.A.R.E.N. activa."
+            }
+            lower.contains("hey ultron") || lower.contains("hola ultron") || lower == "ultron" -> {
+                selectPersona(3)
+                statusText.text = personas[3].wakeReply
+                subStatusText.text = "Ultron en línea."
+            }
+            lower.contains("como estas") || lower.contains("cómo estás") || lower.contains("como estas?") || lower.contains("cómo estás?") -> {
+                statusText.text = persona.statusReply
+                subStatusText.text = "Tú dijiste: \"$rawCommand\""
+            }
+            lower.contains("quien eres") || lower.contains("quién eres") -> {
+                statusText.text = persona.identityReply
+                subStatusText.text = "Modo actual: ${persona.name}"
+            }
+            lower.contains("hora") -> {
+                val now = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+                statusText.text = "Son las $now."
+                subStatusText.text = "${persona.name} registró tu consulta."
+            }
+            lower.contains("abre el juego") || lower.contains("abrir juego") -> {
+                statusText.text = "¿Qué juego quieres abrir?"
+                subStatusText.text = "Toca un botón o di: Minecraft, Geometry Dash, Free Fire, Roblox, Among Us o eFootball."
+            }
+            else -> {
+                statusText.text = "${persona.name}: Orden \"$rawCommand\" recibida."
+                subStatusText.text = "Listo para ejecutar o cambiar de comando."
+            }
         }
     }
 
     private fun launchGame(gameName: String) {
         val packages = gamePackages[gameName].orEmpty()
         for (pkg in packages) {
-            val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
-            if (launchIntent != null) {
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(launchIntent)
-                subStatusText.text = "Abriendo $gameName..."
-                return
+            try {
+                val intent = packageManager.getLaunchIntentForPackage(pkg)
+                if (intent != null) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    statusText.text = "Abriendo $gameName..."
+                    subStatusText.text = "Iniciando paquete $pkg"
+                    return
+                }
+            } catch (_: Exception) {
             }
         }
-        subStatusText.text = "$gameName no está instalado en este dispositivo."
+
+        try {
+            val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val resolveInfos = packageManager.queryIntentActivities(mainIntent, 0)
+            val target = resolveInfos.firstOrNull { info ->
+                val label = info.loadLabel(packageManager)?.toString()?.lowercase(Locale.getDefault()).orEmpty()
+                label.contains(gameName.lowercase(Locale.getDefault()))
+            }
+            if (target != null) {
+                val pkgName = target.activityInfo.packageName
+                val launchIntent = packageManager.getLaunchIntentForPackage(pkgName)
+                if (launchIntent != null) {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(launchIntent)
+                    statusText.text = "Abriendo $gameName..."
+                    subStatusText.text = "Aplicación localizada en el sistema."
+                    return
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        statusText.text = "$gameName no se encontró en este dispositivo."
+        subStatusText.text = "Verifica si está instalado o si su nombre/paquete es distinto."
         Toast.makeText(this, "$gameName no encontrado", Toast.LENGTH_SHORT).show()
     }
 
@@ -255,7 +390,7 @@ class MainActivity : Activity() {
         try {
             startActivityForResult(intent, voiceRequestCode)
         } catch (_: Exception) {
-            subStatusText.text = "Voz no disponible aquí; escribe el comando arriba."
+            subStatusText.text = "Voz no disponible aquí; escribe el comando y toca ENVIAR."
         }
     }
 
@@ -276,22 +411,33 @@ class MainActivity : Activity() {
 
         private val outerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 6f
+            strokeWidth = 4f
+        }
+
+        private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+
+        private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 12f
+            strokeCap = Paint.Cap.ROUND
         }
 
         private val innerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 14f
+            strokeWidth = 6f
         }
 
         private val centerFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.parseColor("#0A192F")
+            color = Color.parseColor("#081526")
         }
 
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
-            textSize = 42f
+            textSize = 40f
             isFakeBoldText = true
         }
 
@@ -309,18 +455,38 @@ class MainActivity : Activity() {
             super.onDraw(canvas)
             val cx = width / 2f
             val cy = height / 2f
-            val maxRadius = (minOf(width, height) / 2f) - 18f
-            if (maxRadius <= 20f) return
+            val maxRadius = (minOf(width, height) / 2f) - 14f
+            if (maxRadius <= 24f) return
 
             outerRingPaint.color = accentColor
-            outerRingPaint.alpha = 110
+            outerRingPaint.alpha = 95
             canvas.drawCircle(cx, cy, maxRadius, outerRingPaint)
 
-            innerRingPaint.color = accentColor
-            innerRingPaint.alpha = 230
-            canvas.drawCircle(cx, cy, maxRadius * 0.72f, innerRingPaint)
+            tickPaint.color = accentColor
+            tickPaint.alpha = 150
+            val innerTickR = maxRadius * 0.86f
+            val outerTickR = maxRadius * 0.96f
+            for (deg in 0 until 360 step 10) {
+                val rad = Math.toRadians(deg.toDouble())
+                val x1 = cx + (innerTickR * cos(rad)).toFloat()
+                val y1 = cy + (innerTickR * sin(rad)).toFloat()
+                val x2 = cx + (outerTickR * cos(rad)).toFloat()
+                val y2 = cy + (outerTickR * sin(rad)).toFloat()
+                canvas.drawLine(x1, y1, x2, y2, tickPaint)
+            }
 
-            canvas.drawCircle(cx, cy, maxRadius * 0.52f, centerFillPaint)
+            arcPaint.color = accentColor
+            arcPaint.alpha = 235
+            val arcR = maxRadius * 0.74f
+            val arcRect = RectF(cx - arcR, cy - arcR, cx + arcR, cy + arcR)
+            canvas.drawArc(arcRect, -55f, 110f, false, arcPaint)
+            canvas.drawArc(arcRect, 125f, 110f, false, arcPaint)
+
+            innerRingPaint.color = accentColor
+            innerRingPaint.alpha = 180
+            canvas.drawCircle(cx, cy, maxRadius * 0.58f, innerRingPaint)
+
+            canvas.drawCircle(cx, cy, maxRadius * 0.50f, centerFillPaint)
 
             textPaint.color = Color.WHITE
             val textY = cy - ((textPaint.descent() + textPaint.ascent()) / 2f)
