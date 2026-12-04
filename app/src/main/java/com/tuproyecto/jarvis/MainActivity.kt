@@ -3,6 +3,7 @@ package com.tuproyecto.jarvis
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
@@ -56,7 +57,8 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.parseColor("#1E293B"))
             setPadding(24, 20, 24, 20)
             imeOptions = EditorInfo.IME_ACTION_SEND
-            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT
+            maxLines = 1
             layoutParams = LinearLayout.LayoutParams(
                 0,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
