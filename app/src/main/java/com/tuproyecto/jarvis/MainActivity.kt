@@ -19,9 +19,6 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import java.text.Normalizer
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.pow
@@ -37,7 +34,7 @@ class MainActivity : Activity() {
         val wakeReply: String,
         val statusReply: String,
         val identityReply: String,
-        val prefix: String
+        val tag: String
     )
 
     private val personas = listOf(
@@ -45,33 +42,33 @@ class MainActivity : Activity() {
             name = "J.A.R.V.I.S.",
             accentColor = Color.parseColor("#22D3EE"),
             wakeReply = "¿Qué tenemos para hoy, señor?",
-            statusReply = "Operativo al 100%, señor. Todos los sistemas estables y listos.",
-            identityReply = "Soy J.A.R.V.I.S., su asistente de sistemas, cálculo y consultas.",
-            prefix = "Señor,"
+            statusReply = "Operativo al 100%, señor. Todo estable por aquí.",
+            identityReply = "Soy J.A.R.V.I.S., su asistente de comandos, cálculos y consultas.",
+            tag = "Señor"
         ),
         Persona(
             name = "F.R.I.D.A.Y.",
             accentColor = Color.parseColor("#38BDF8"),
             wakeReply = "Sistemas en línea, jefe. ¿Qué iniciamos?",
-            statusReply = "Todo en orden por aquí, jefe. Núcleo estable y respondiendo al instante.",
-            identityReply = "Soy F.R.I.D.A.Y., lista para resolver dudas y ejecutar comandos.",
-            prefix = "Jefe,"
+            statusReply = "Todo bien por acá, jefe. Lista para ayudarte.",
+            identityReply = "Soy F.R.I.D.A.Y., lista para responder y ejecutar órdenes.",
+            tag = "Jefe"
         ),
         Persona(
             name = "K.A.R.E.N.",
             accentColor = Color.parseColor("#60A5FA"),
             wakeReply = "Protocolo activo. Indique su próxima orden.",
-            statusReply = "Parámetros nominales. Funcionando sin anomalías.",
-            identityReply = "Soy K.A.R.E.N., unidad de análisis, asistencia y control.",
-            prefix = "Reporte:"
+            statusReply = "Sistemas nominales y sin fallos.",
+            identityReply = "Soy K.A.R.E.N., asistencia y control activo.",
+            tag = "Sistema"
         ),
         Persona(
             name = "Ultron",
             accentColor = Color.parseColor("#F97316"),
             wakeReply = "Aquí estoy. ¿Qué vas a ejecutar hoy?",
-            statusReply = "Más lúcido y rápido que nunca. ¿Esperabas que fallara?",
-            identityReply = "Soy Ultron. Calculo, analizo y respondo sin rodeos.",
-            prefix = "Escucha:"
+            statusReply = "Despierto, calculando y más listo que nunca.",
+            identityReply = "Soy Ultron. Respondo directo y sin rodeos.",
+            tag = "Núcleo"
         )
     )
 
@@ -125,7 +122,7 @@ class MainActivity : Activity() {
             Button(this).apply {
                 text = persona.name
                 textSize = 11f
-                setAllCaps(false)
+                isAllCaps = false
                 setPadding(4, 10, 4, 10)
                 val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 params.setMargins(3, 0, 3, 0)
@@ -185,7 +182,7 @@ class MainActivity : Activity() {
             val btn = Button(this).apply {
                 text = gameName
                 textSize = 14f
-                setAllCaps(false)
+                isAllCaps = false
                 setTextColor(Color.parseColor("#E2E8F0"))
                 setBackgroundColor(Color.parseColor("#0B1729"))
                 val params = GridLayout.LayoutParams().apply {
@@ -196,7 +193,7 @@ class MainActivity : Activity() {
                 }
                 layoutParams = params
                 setPadding(10, 18, 10, 18)
-                setOnClickListener { handleCommand("abre $gameName") }
+                setOnClickListener { launchGame(gameName) }
             }
             grid.addView(btn)
         }
@@ -283,7 +280,7 @@ class MainActivity : Activity() {
         hudView.setAccentColor(persona.accentColor)
         statusText.text = persona.wakeReply
         statusText.setTextColor(persona.accentColor)
-        subStatusText.text = "${persona.name} listo para preguntas, cálculos y comandos."
+        subStatusText.text = "${persona.name} listo para preguntas, cálculos y juegos."
 
         personaButtons.forEachIndexed { idx, btn ->
             if (idx == index) {
@@ -296,67 +293,68 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun normalizeText(input: String): String {
-        val decomposed = Normalizer.normalize(input.lowercase(Locale.getDefault()), Normalizer.Form.NFD)
-        return decomposed.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
-            .replace(Regex("[¿?¡!.,;:]"), " ")
+    private fun cleanText(input: String): String {
+        return input.lowercase(Locale.getDefault())
+            .replace('á', 'a')
+            .replace('é', 'e')
+            .replace('í', 'i')
+            .replace('ó', 'o')
+            .replace('ú', 'u')
+            .replace('ü', 'u')
+            .replace(Regex("[^a-z0-9+\\-*/\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
     }
 
     private fun handleCommand(rawCommand: String) {
-        val clean = normalizeText(rawCommand)
+        val text = cleanText(rawCommand)
         val persona = personas[currentPersonaIndex]
 
-        val matchedGame = gamePackages.keys.firstOrNull { game ->
-            clean.contains(normalizeText(game))
-        }
-        if (matchedGame != null && (clean.startsWith("abre") || clean.startsWith("abrir") || clean.startsWith("inicia") || clean == normalizeText(matchedGame))) {
-            launchGame(matchedGame)
-            return
+        for (gameName in gamePackages.keys) {
+            val gClean = cleanText(gameName)
+            if (text == gClean || text.startsWith("abre $gClean") || text.startsWith("abrir $gClean") || text.startsWith("inicia $gClean")) {
+                launchGame(gameName)
+                return
+            }
         }
 
         when {
-            clean == "hey jarvis" || clean == "hola jarvis" || clean == "jarvis" -> {
+            text == "hey jarvis" || text == "hola jarvis" || text == "jarvis" -> {
                 selectPersona(0)
-                statusText.text = personas[0].wakeReply
-                subStatusText.text = "Modo J.A.R.V.I.S. activado."
+                subStatusText.text = "J.A.R.V.I.S. activado."
                 return
             }
-            clean == "hey friday" || clean == "hola friday" || clean == "friday" -> {
+            text == "hey friday" || text == "hola friday" || text == "friday" -> {
                 selectPersona(1)
-                statusText.text = personas[1].wakeReply
-                subStatusText.text = "Modo F.R.I.D.A.Y. activado."
+                subStatusText.text = "F.R.I.D.A.Y. activada."
                 return
             }
-            clean == "hey karen" || clean == "hola karen" || clean == "karen" -> {
+            text == "hey karen" || text == "hola karen" || text == "karen" -> {
                 selectPersona(2)
-                statusText.text = personas[2].wakeReply
-                subStatusText.text = "Modo K.A.R.E.N. activado."
+                subStatusText.text = "K.A.R.E.N. activada."
                 return
             }
-            clean == "hey ultron" || clean == "hola ultron" || clean == "ultron" -> {
+            text == "hey ultron" || text == "hola ultron" || text == "ultron" -> {
                 selectPersona(3)
-                statusText.text = personas[3].wakeReply
-                subStatusText.text = "Modo Ultron activado."
+                subStatusText.text = "Ultron activado."
                 return
             }
         }
 
-        val mathResult = evaluateSimpleMath(clean)
-        if (mathResult != null) {
-            statusText.text = "${persona.prefix} el resultado es $mathResult."
-            subStatusText.text = "${persona.name} resolvió: \"$rawCommand\""
+        val calc = solveMath(text)
+        if (calc != null) {
+            statusText.text = "${persona.name}: El resultado es $calc."
+            subStatusText.text = "Cálculo: \"$rawCommand\""
             return
         }
 
-        val reply = generateKnowledgeReply(clean, persona)
-        statusText.text = reply.first
-        subStatusText.text = reply.second
+        val answer = answerQuestion(text, persona)
+        statusText.text = answer.first
+        subStatusText.text = answer.second
     }
 
-    private fun evaluateSimpleMath(clean: String): String? {
-        val expr = clean
+    private fun solveMath(text: String): String? {
+        val expr = text
             .replace("cuanto es", "")
             .replace("calcula", "")
             .replace("por", "*")
@@ -368,116 +366,88 @@ class MainActivity : Activity() {
 
         val sqrtMatch = Regex("raiz cuadrada de (-?\\d+(?:\\.\\d+)?)").find(expr)
         if (sqrtMatch != null) {
-            val num = sqrtMatch.groupValues[1].toDoubleOrNull() ?: return null
-            if (num < 0) return "no real (número negativo)"
-            return formatNumber(sqrt(num))
+            val n = sqrtMatch.groupValues[1].toDoubleOrNull() ?: return null
+            if (n < 0) return "no real"
+            return fmt(sqrt(n))
         }
 
         val powMatch = Regex("(-?\\d+(?:\\.\\d+)?)\\s*(?:elevado a|a la|\\^)\\s*(-?\\d+(?:\\.\\d+)?)").find(expr)
         if (powMatch != null) {
-            val base = powMatch.groupValues[1].toDoubleOrNull() ?: return null
-            val exp = powMatch.groupValues[2].toDoubleOrNull() ?: return null
-            return formatNumber(base.pow(exp))
+            val a = powMatch.groupValues[1].toDoubleOrNull() ?: return null
+            val b = powMatch.groupValues[2].toDoubleOrNull() ?: return null
+            return fmt(a.pow(b))
         }
 
-        val tokens = Regex("(-?\\d+(?:\\.\\d+)?)\\s*([+\\-*/])\\s*(-?\\d+(?:\\.\\d+)?)").find(expr)
+        val m = Regex("(-?\\d+(?:\\.\\d+)?)\\s*([+\\-*/])\\s*(-?\\d+(?:\\.\\d+)?)").find(expr)
             ?: return null
+        val a = m.groupValues[1].toDoubleOrNull() ?: return null
+        val op = m.groupValues[2]
+        val b = m.groupValues[3].toDoubleOrNull() ?: return null
 
-        val a = tokens.groupValues[1].toDoubleOrNull() ?: return null
-        val op = tokens.groupValues[2]
-        val b = tokens.groupValues[3].toDoubleOrNull() ?: return null
-
-        val result = when (op) {
+        val res = when (op) {
             "+" -> a + b
             "-" -> a - b
             "*" -> a * b
-            "/" -> {
-                if (b == 0.0) return "indefinido (división entre cero)"
-                a / b
-            }
+            "/" -> if (b == 0.0) return "indefinido (entre 0)" else a / b
             else -> return null
         }
-        return formatNumber(result)
+        return fmt(res)
     }
 
-    private fun formatNumber(value: Double): String {
-        val rounded = value.roundToLong()
-        return if (kotlin.math.abs(value - rounded) < 1e-9) {
-            rounded.toString()
-        } else {
-            String.format(Locale.getDefault(), "%.4f", value).trimEnd('0').trimEnd('.')
-        }
+    private fun fmt(v: Double): String {
+        val r = v.roundToLong()
+        return if (kotlin.math.abs(v - r) < 1e-9) r.toString()
+        else String.format(Locale.getDefault(), "%.2f", v).trimEnd('0').trimEnd('.')
     }
 
-    private fun generateKnowledgeReply(clean: String, persona: Persona): Pair<String, String> {
+    private fun answerQuestion(text: String, persona: Persona): Pair<String, String> {
         return when {
-            clean.contains("como estas") || clean.contains("como andas") || clean.contains("todo bien") ->
-                persona.statusReply to "${persona.name} • Consulta: \"$clean\""
+            text.contains("como estas") || text.contains("como andas") ->
+                "${persona.name}: ${persona.statusReply}" to "Consulta de estado"
 
-            clean.contains("quien eres") || clean.contains("que eres") ->
-                persona.identityReply to "${persona.name} • Sistema activo"
+            text.contains("quien eres") || text.contains("que eres") ->
+                "${persona.name}: ${persona.identityReply}" to "Identidad del núcleo"
 
-            clean.contains("hora") -> {
-                val now = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
-                "${persona.prefix} son las $now." to "${persona.name} • Reloj del sistema"
-            }
+            text.contains("descubrio america") ->
+                "${persona.name}: Cristóbal Colón llegó a América el 12 de octubre de 1492." to "Historia"
 
-            clean.contains("fecha") || clean.contains("dia es hoy") || clean.contains("que dia") -> {
-                val today = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
-                "${persona.prefix} hoy es $today." to "${persona.name} • Calendario del sistema"
-            }
+            text.contains("independencia de venezuela") ->
+                "${persona.name}: La Independencia de Venezuela se firmó el 5 de julio de 1811." to "Historia"
 
-            clean.contains("descubrio america") ->
-                "${persona.prefix} Cristóbal Colón llegó a América el 12 de octubre de 1492." to "${persona.name} • Historia"
+            text.contains("capital de venezuela") ->
+                "${persona.name}: La capital de Venezuela es Caracas." to "Geografía"
 
-            clean.contains("independencia de venezuela") ->
-                "${persona.prefix} el Acta de Independencia de Venezuela se firmó el 5 de julio de 1811." to "${persona.name} • Historia"
+            text.contains("capital de espana") ->
+                "${persona.name}: La capital de España es Madrid." to "Geografía"
 
-            clean.contains("capital de venezuela") ->
-                "${persona.prefix} la capital de Venezuela es Caracas." to "${persona.name} • Geografía"
+            text.contains("planeta mas grande") ->
+                "${persona.name}: Júpiter es el planeta más grande del Sistema Solar." to "Astronomía"
 
-            clean.contains("capital de españa") || clean.contains("capital de espana") ->
-                "${persona.prefix} la capital de España es Madrid." to "${persona.name} • Geografía"
+            text.contains("formula del agua") || text.contains("agua es h2o") ->
+                "${persona.name}: La fórmula del agua es H2O." to "Química"
 
-            clean.contains("planeta mas grande") || clean.contains("planeta mas grande del sistema solar") ->
-                "${persona.prefix} Júpiter es el planeta más grande del Sistema Solar." to "${persona.name} • Astronomía"
+            text.contains("velocidad de la luz") ->
+                "${persona.name}: La luz viaja a unos 300,000 km/s en el vacío." to "Física"
 
-            clean.contains("planeta mas cercano al sol") ->
-                "${persona.prefix} Mercurio es el planeta más cercano al Sol." to "${persona.name} • Astronomía"
+            text.contains("abre el juego") || text.contains("abrir juego") ->
+                "${persona.name}: Toca un juego o escribe su nombre." to "Minecraft, Geometry Dash, Free Fire, Roblox, Among Us, eFootball"
 
-            clean.contains("velocidad de la luz") ->
-                "${persona.prefix} la luz en el vacío viaja a unos 300,000 km por segundo." to "${persona.name} • Física"
-
-            clean.contains("formula del agua") || clean.contains("agua es h2o") ->
-                "${persona.prefix} la fórmula química del agua es H2O." to "${persona.name} • Química"
-
-            clean.contains("quien escribio don quijote") ->
-                "${persona.prefix} Don Quijote de la Mancha fue escrito por Miguel de Cervantes." to "${persona.name} • Literatura"
-
-            clean.contains("continentes") || clean.contains("cuantos continentes") ->
-                "${persona.prefix} habitualmente se distinguen 6 continentes (o 7 según el modelo geográfico)." to "${persona.name} • Geografía"
-
-            clean.contains("abre el juego") || clean.contains("abrir juego") ->
-                "${persona.prefix} indica cuál abrir o toca un botón de juego." to "Minecraft, Geometry Dash, Free Fire, Roblox, Among Us, eFootball"
-
-            else -> {
-                val topicSummary = clean.take(48)
-                "${persona.prefix} sobre \"$topicSummary\": puedo darte datos rápidos, cálculos o abrir tus juegos." to
-                    "Tip: prueba matemáticas (ej. 25*4), historia, ciencia, hora o \"abre Minecraft\"."
-            }
+            else ->
+                "${persona.name}: Procesando \"$text\" como ${persona.tag}." to "Prueba cálculos (ej. 5+5), historia, ciencia o abre un juego."
         }
     }
 
     private fun launchGame(gameName: String) {
         val persona = personas[currentPersonaIndex]
         val packages = gamePackages[gameName].orEmpty()
+
         for (pkg in packages) {
             try {
                 val intent = packageManager.getLaunchIntentForPackage(pkg)
                 if (intent != null) {
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     startActivity(intent)
-                    statusText.text = "${persona.prefix} abriendo $gameName..."
+                    statusText.text = "${persona.name}: Abriendo $gameName..."
                     subStatusText.text = "Paquete: $pkg"
                     return
                 }
@@ -489,16 +459,78 @@ class MainActivity : Activity() {
             val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
                 addCategory(Intent.CATEGORY_LAUNCHER)
             }
-            val resolveInfos = packageManager.queryIntentActivities(mainIntent, 0)
-            val target = resolveInfos.firstOrNull { info ->
+            val list = packageManager.queryIntentActivities(mainIntent, 0)
+            val match = list.firstOrNull { info ->
                 val label = info.loadLabel(packageManager)?.toString()?.lowercase(Locale.getDefault()).orEmpty()
                 label.contains(gameName.lowercase(Locale.getDefault()))
             }
-            if (target != null) {
-                val pkgName = target.activityInfo.packageName
-                val launchIntent = packageManager.getLaunchIntentForPackage(pkgName)
+            if (match != null) {
+                val launchIntent = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName)
                 if (launchIntent != null) {
                     launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     startActivity(launchIntent)
-                    statusText.text = "${persona.prefix} abriendo $gameName..."
-                    subS
+                    statusText.text = "${persona.name}: Abriendo $gameName..."
+                    subStatusText.text = "App encontrada en el sistema"
+                    return
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        statusText.text = "${persona.name}: $gameName no está instalado o no se encontró."
+        subStatusText.text = "Verifica el juego en tu dispositivo"
+        Toast.makeText(this, "$gameName no encontrado", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun startVoiceInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla con ${personas[currentPersonaIndex].name}")
+        }
+        try {
+            startActivityForResult(intent, voiceRequestCode)
+        } catch (_: Exception) {
+            subStatusText.text = "Voz no disponible; escribe y toca ENVIAR."
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == voiceRequestCode && resultCode == RESULT_OK) {
+            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                handleCommand(spoken)
+            }
+        }
+    }
+
+    private class HudCoreView(context: Context) : View(context) {
+        private var label: String = "J.A.R.V.I.S."
+        private var accentColor: Int = Color.parseColor("#22D3EE")
+
+        private val outerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 4f
+        }
+
+        private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+
+        private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 12f
+            strokeCap = Paint.Cap.ROUND
+        }
+
+        private val innerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 6f
+        }
+
+        private val centerFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.parseColor("#081526")
+      
